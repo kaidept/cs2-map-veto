@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>CS2 Map Veto</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- React ve Babel CDN'den geliyor -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+      body {
+        margin: 0;
+        background: #050816;
+        color: #f5f5f5;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      #root {
+        min-height: 100vh;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+      }
+      .app-container {
+        width: 100%;
+        max-width: 1200px;
+        padding: 24px 16px 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .title {
+        font-size: 32px;
+        font-weight: 800;
+        text-align: center;
+        margin-bottom: 4px;
+      }
+      .subtitle {
+        font-size: 16px;
+        text-align: center;
+        color: #d1d5db;
+        max-width: 480px;
+        margin: 0 auto 24px;
+      }
+      .teams-row {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: stretch;
+        max-width: 520px;
+        width: 100%;
+      }
+      @media (min-width: 640px) {
+        .teams-row {
+          flex-direction: row;
+          justify-content: center;
+          align-items: center;
+        }
+      }
+      .team-block {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #e5e7eb;
+      }
+      .input {
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: none;
+        text-align: center;
+        font-size: 14px;
+      }
+      .vs-text {
+        text-align: center;
+        font-size: 18px;
+        font-weight: 700;
+        color: #9ca3af;
+      }
+      .modes-row {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: center;
+        width: 100%;
+        max-width: 520px;
+      }
+      .btn {
+        padding: 10px 16px;
+        border-radius: 999px;
+        border: none;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .btn-primary {
+        background: #facc15;
+        color: #111827;
+      }
+      .btn-primary:hover {
+        filter: brightness(0.9);
+      }
+      .btn-danger {
+        background: #dc2626;
+        color: white;
+      }
+      .btn-danger:hover {
+        filter: brightness(1.1);
+      }
+      .btn-success {
+        background: #16a34a;
+        color: white;
+      }
+      .btn-success:hover {
+        filter: brightness(1.1);
+      }
+      .btn-secondary {
+        background: #4b5563;
+        color: white;
+      }
+      .btn-secondary:hover {
+        filter: brightness(1.1);
+      }
+      .section-title {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 12px;
+        width: 100%;
+      }
+      .card {
+        background: #111827;
+        border-radius: 12px;
+        border: 1px solid #4b5563;
+        padding: 16px;
+        text-align: center;
+      }
+      .card-title {
+        font-size: 24px;
+        font-weight: 800;
+        margin-bottom: 8px;
+      }
+      .card-sub {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+      .log-box {
+        background: #111827;
+        border-radius: 8px;
+        border: 1px solid #4b5563;
+        padding: 8px;
+        max-height: 220px;
+        overflow-y: auto;
+        font-size: 13px;
+      }
+      .log-line {
+        margin-bottom: 2px;
+      }
+      .log-ban {
+        color: #f87171;
+      }
+      .log-pick {
+        color: #4ade80;
+      }
+      .log-decider {
+        color: #38bdf8;
+      }
+      .top-vs {
+        font-size: 24px;
+        font-weight: 800;
+        margin-bottom: 6px;
+      }
+      .step-info {
+        font-size: 18px;
+        font-weight: 600;
+        color: #facc15;
+        margin-bottom: 12px;
+        text-align: center;
+      }
+      .side-box {
+        margin-top: 12px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState } = React;
+
+      const maps = [
+        { name: "Dust2" },
+        { name: "Train" },
+        { name: "Inferno" },
+        { name: "Overpass" },
+        { name: "Ancient" },
+        { name: "Mirage" },
+        { name: "Nuke" },
+      ];
+
+      function App() {
+        const [stage, setStage] = useState("menu");
+        const [team1, setTeam1] = useState("");
+        const [team2, setTeam2] = useState("");
+
+        const t1 = team1 || "Team 1";
+        const t2 = team2 || "Team 2";
+
+        const renderMenu = () => (
+          <div>
+            <div className="title">
+              KAi’s CS2<br />
+              <span style={{ fontSize: 20, fontWeight: 600, color: "#e5e7eb" }}>
+                Competitive Map Veto Tool
+              </span>
+            </div>
+            <p className="subtitle">
+              A clean interface for professional veto sequences. Set your team names, choose format and run the ban/pick process.
+            </p>
+
+            <div className="teams-row">
+              <div className="team-block">
+                <span className="label">Team 1</span>
+                <input
+                  className="input"
+                  placeholder="Enter Team 1"
+                  value={team1}
+                  onChange={(e) => setTeam1(e.target.value)}
+                />
+              </div>
+              <div className="vs-text">vs.</div>
+              <div className="team-block">
+                <span className="label">Team 2</span>
+                <input
+                  className="input"
+                  placeholder="Enter Team 2"
+                  value={team2}
+                  onChange={(e) => setTeam2(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="modes-row">
+              <button className="btn btn-primary" onClick={() => setStage("bo1")}>
+                Best of 1
+              </button>
+              <button className="btn btn-primary" onClick={() => setStage("bo3")}>
+                Best of 3
+              </button>
+              <button className="btn btn-primary" onClick={() => setStage("bo5")}>
+                Best of 5
+              </button>
+            </div>
+          </div>
+        );
+
+        function renderVeto(type) {
+          let sequence;
+          if (type === "bo1") {
+            sequence = [
+              { type: "ban", team: "Team 1" },
+              { type: "ban", team: "Team 2" },
+              { type: "ban", team: "Team 1" },
+              { type: "ban", team: "Team 2" },
+              { type: "ban", team: "Team 1" },
+              { type: "ban", team: "Team 2" },
+            ];
+          } else if (type === "bo3") {
+            sequence = [
+              { type: "ban", team: "Team 1" },
+              { type: "ban", team: "Team 2" },
+              { type: "pick", team: "Team 1" },
+              { type: "pick", team: "Team 2" },
+              { type: "ban", team: "Team 1" },
+              { type: "ban", team: "Team 2" },
+            ];
+          } else {
+            sequence = [
+              { type: "ban", team: "Team 1" },
+              { type: "ban", team: "Team 2" },
+              { type: "pick", team: "Team 1" },
+              { type: "pick", team: "Team 2" },
+              { type: "pick", team: "Team 1" },
+              { type: "pick", team: "Team 2" },
+            ];
+          }
+
+          return (
+            <MapVetoCore
+              sequence={sequence}
+              team1={t1}
+              team2={t2}
+              format={type}
+              goBack={() => setStage("menu")}
+            />
+          );
+        }
+
+        return (
+          <div className="app-container">
+            {stage === "menu" && renderMenu()}
+            {stage === "bo1" && renderVeto("bo1")}
+            {stage === "bo3" && renderVeto("bo3")}
+            {stage === "bo5" && renderVeto("bo5")}
+          </div>
+        );
+      }
+
+      function MapVetoCore({ sequence, team1, team2, format, goBack }) {
+        const [step, setStep] = useState(0);
+        const [availableMaps, setAvailableMaps] = useState([...maps]);
+        const [bans, setBans] = useState([]);
+        const [picks, setPicks] = useState([]);
+        const [log, setLog] = useState([]);
+        const [showResults, setShowResults] = useState(false);
+        const [sideSelection, setSideSelection] = useState(null);
+
+        const current = sequence[step];
+
+        function resolveTeamName(teamLabel) {
+          return teamLabel === "Team 1" ? team1 : team2;
+        }
+
+        function nextStep() {
+          if (step + 1 === sequence.length) {
+            setShowResults(true);
+          }
+          setStep((prev) => prev + 1);
+        }
+
+        function handleBan(map) {
+          const actingTeam = resolveTeamName(current.team);
+          const nextAvailable = availableMaps.filter((m) => m.name !== map.name);
+
+          setBans((prev) => [...prev, { name: map.name, by: actingTeam }]);
+          setLog((prev) => [...prev, { text: `${actingTeam} banned ${map.name}.`, type: "ban" }]);
+          setAvailableMaps(nextAvailable);
+
+          if (step + 1 === sequence.length && nextAvailable.length === 1) {
+            const deciderMap = nextAvailable[0].name;
+            setLog((prev) => [...prev, { text: `${deciderMap} is Decider.`, type: "decider" }]);
+            setShowResults(true);
+          }
+
+          nextStep();
+        }
+
+        function handlePick(map) {
+          const actingTeam = resolveTeamName(current.team);
+          setSideSelection({ map, actingTeam });
+        }
+
+        function handleSideSelect(side) {
+          if (!sideSelection) return;
+          const map = sideSelection.map;
+          const actingTeam = sideSelection.actingTeam;
+          const opponent = actingTeam === team1 ? team2 : team1;
+
+          const nextAvailable = availableMaps.filter((m) => m.name !== map.name);
+
+          setPicks((prev) => [...prev, { name: map.name, by: actingTeam, side }]);
+          setLog((prev) => [
+            ...prev,
+            {
+              text: `${actingTeam} picked ${map.name}. ${opponent} chose ${side}.`,
+              type: "pick",
+            },
+          ]);
+          setAvailableMaps(nextAvailable);
+          setSideSelection(null);
+
+          if (step + 1 === sequence.length && nextAvailable.length === 1) {
+            const deciderMap = nextAvailable[0].name;
+            setLog((prev) => [...prev, { text: `${deciderMap} is Decider.`, type: "decider" }]);
+            setShowResults(true);
+          }
+
+          nextStep();
+        }
+
+        function getLogColor(type) {
+          if (type === "ban") return "log-ban";
+          if (type === "pick") return "log-pick";
+          if (type === "decider") return "log-decider";
+          return "";
+        }
+
+        return (
+          <>
+            <div className="top-vs">
+              {team1} <span style={{ color: "#9ca3af" }}>vs.</span> {team2}{" "}
+              <span style={{ fontSize: 14, color: "#9ca3af" }}>({format.toUpperCase()})</span>
+            </div>
+
+            {!showResults && current && !sideSelection && (
+              <div className="step-info">
+                {resolveTeamName(current.team)} to {current.type} a map
+              </div>
+            )}
+
+            {!showResults && !sideSelection && (
+              <div className="grid" style={{ marginTop: 16, marginBottom: 8, width: "100%" }}>
+                {availableMaps.map((map) => (
+                  <div key={map.name} className="card">
+                    <div className="card-title">{map.name}</div>
+                    {current && current.type === "ban" ? (
+                      <button className="btn btn-danger" onClick={() => handleBan(map)}>
+                        BAN
+                      </button>
+                    ) : (
+                      <button className="btn btn-success" onClick={() => handlePick(map)}>
+                        PICK
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {sideSelection && (
+              <div className="side-box">
+                <div style={{ fontSize: 22, fontWeight: 700, color: "#facc15", marginBottom: 4 }}>
+                  {sideSelection.map.name}
+                </div>
+                <div style={{ fontSize: 14, color: "#e5e7eb", marginBottom: 10 }}>
+                  {sideSelection.actingTeam} picked this map —{" "}
+                  {sideSelection.actingTeam === team1 ? team2 : team1} chooses side
+                </div>
+                <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                  <button className="btn btn-primary" onClick={() => handleSideSelect("T Side")}>
+                    T Side
+                  </button>
+                  <button className="btn btn-primary" onClick={() => handleSideSelect("CT Side")}>
+                    CT Side
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {showResults && (
+              <div style={{ width: "100%", marginTop: 24 }}>
+                <div style={{ marginBottom: 16 }}>
+                  <div className="section-title">Played Maps</div>
+                  <div className="grid">
+                    {picks.map((map, i) => (
+                      <div key={map.name + i} className="card">
+                        <div className="card-sub" style={{ marginBottom: 4 }}>
+                          Map {i + 1}
+                        </div>
+                        <div className="card-title" style={{ marginBottom: 6 }}>
+                          {map.name}
+                        </div>
+                        <div className="card-sub">Picked by {map.by}</div>
+                        <div className="card-sub">Starting side: {map.side}</div>
+                      </div>
+                    ))}
+                    {availableMaps.length === 1 && (
+                      <div className="card">
+                        <div className="card-sub" style={{ marginBottom: 4 }}>
+                          Decider
+                        </div>
+                        <div className="card-title" style={{ marginBottom: 6 }}>
+                          {availableMaps[0].name}
+                        </div>
+                        <div className="card-sub">Side determined by knife round</div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="section-title">Banned Maps</div>
+                  <div className="grid">
+                    {bans.map((map, i) => (
+                      <div key={map.name + i} className="card">
+                        <div
+                          style={{
+                            fontSize: 18,
+                            fontWeight: 700,
+                            color: "#f87171",
+                            marginBottom: 4,
+                          }}
+                        >
+                          BANNED
+                        </div>
+                        <div className="card-title" style={{ marginBottom: 4 }}>
+                          {map.name}
+                        </div>
+                        <div className="card-sub">Banned by {map.by}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div style={{ marginTop: 24, width: "100%", maxWidth: 700 }}>
+              <div className="section-title">Veto Log</div>
+              <div className="log-box">
+                {log.map((entry, i) => (
+                  <div key={i} className={`log-line ${getLogColor(entry.type)}`}>
+                    {entry.text}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <button className="btn btn-secondary" onClick={goBack}>
+                Back to Menu
+              </button>
+            </div>
+          </>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
